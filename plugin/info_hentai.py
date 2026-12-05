@@ -1,6 +1,7 @@
 """Show Series Album details, episode grids, and quality download buttons."""
 
 import asyncio
+import contextlib
 import logging
 import os
 
@@ -15,7 +16,7 @@ from api.hanime_api import HanimeAPI
 from utils.auth import approved_only
 from utils.fsub import force_sub
 from utils.poster import download_poster
-from utils.autodelete import track_message, clear_chat_history
+from utils.autodelete import track_message
 from utils.slug_map import get_short_slug, resolve_slug
 
 log = logging.getLogger(__name__)
@@ -42,10 +43,8 @@ async def _send_with_poster(client, chat_id, poster_url, text, keyboard):
         return False
     finally:
         if poster_path and os.path.exists(poster_path):
-            try:
+            with contextlib.suppress(OSError):
                 os.unlink(poster_path)
-            except OSError:
-                pass
 
 
 @approved_only
@@ -57,10 +56,8 @@ async def infohentai(client: Client, callback_query: CallbackQuery):
     chat_id = callback_query.from_user.id
     log.info("=== INFO HANDLER for slug=%s ===", slug)
 
-    try:
+    with contextlib.suppress(Exception):
         await callback_query.answer("⚡ Loading series...")
-    except Exception:
-        pass
 
     try:
         info = await asyncio.to_thread(hanime_api.details, slug)
@@ -68,10 +65,8 @@ async def infohentai(client: Client, callback_query: CallbackQuery):
             raise ValueError(f"No details found for slug={slug}")
     except Exception:
         log.exception("Details fetch failed for slug=%s", slug)
-        try:
+        with contextlib.suppress(Exception):
             await callback_query.answer("❌ Title unavailable, please try again later.", show_alert=True)
-        except Exception:
-            pass
         return
 
     name = info.get("title") or info.get("name") or slug
@@ -143,10 +138,8 @@ async def infohentai(client: Client, callback_query: CallbackQuery):
     if poster:
         sent_photo = await _send_with_poster(client, chat_id, poster, text, keyboard)
         if sent_photo:
-            try:
+            with contextlib.suppress(Exception):
                 await callback_query.message.delete()
-            except Exception:
-                pass
 
     if not sent_photo:
         try:
@@ -165,10 +158,8 @@ async def episode_info(client: Client, callback_query: CallbackQuery):
     chat_id = callback_query.from_user.id
     log.info("=== EPISODE INFO for slug=%s ===", slug)
 
-    try:
+    with contextlib.suppress(Exception):
         await callback_query.answer("⚡ Loading episode qualities...")
-    except Exception:
-        pass
 
     try:
         info = await asyncio.to_thread(hanime_api.details, slug)
@@ -176,10 +167,8 @@ async def episode_info(client: Client, callback_query: CallbackQuery):
         streams = streams_data.get("streams", [])
     except Exception:
         log.exception("Details fetch failed for episode %s", slug)
-        try:
+        with contextlib.suppress(Exception):
             await callback_query.answer("❌ Episode unavailable.", show_alert=True)
-        except Exception:
-            pass
         return
 
     name = info.get("title") or info.get("name") or slug
@@ -221,10 +210,8 @@ async def episode_info(client: Client, callback_query: CallbackQuery):
     if poster:
         sent_photo = await _send_with_poster(client, chat_id, poster, text, keyboard)
         if sent_photo:
-            try:
+            with contextlib.suppress(Exception):
                 await callback_query.message.delete()
-            except Exception:
-                pass
 
     if not sent_photo:
         try:

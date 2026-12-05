@@ -8,7 +8,7 @@ Commands:
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from wzgram import Client
 from wzgram.types import Message
@@ -45,7 +45,7 @@ async def addadmin_command(client: Client, message: Message):
     await db.admins.insert_one({
         "user_id": target_id,
         "added_by": message.from_user.id,
-        "added_at": datetime.now(timezone.utc),
+        "added_at": datetime.now(UTC),
     })
 
     await message.reply_text(f"✅ User `{target_id}` has been added as admin.")

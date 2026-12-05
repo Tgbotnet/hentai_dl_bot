@@ -10,8 +10,9 @@ Design:
 """
 
 import asyncio
+import contextlib
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from wzgram import Client
 from utils.db import get_db
 
@@ -41,9 +42,9 @@ async def _track_db(user_id: int, chat_id: int, message_id: int):
                 "$addToSet": {"msg_ids": message_id},
                 "$set": {
                     "chat_id": chat_id,
-                    "last_activity": datetime.now(timezone.utc),
+                    "last_activity": datetime.now(UTC),
                 },
-                "$setOnInsert": {"created_at": datetime.now(timezone.utc)},
+                "$setOnInsert": {"created_at": datetime.now(UTC)},
             },
             upsert=True,
         )
@@ -189,10 +190,8 @@ async def clear_chat_history(client: Client, chat_id: int, preserve_message_ids:
 async def delete_user_message(chat_id: int, message_id: int):
     """Delete a single message immediately."""
     if _bot:
-        try:
+        with contextlib.suppress(Exception):
             await _bot.delete_messages(chat_id, message_id)
-        except Exception:
-            pass
 
 
 async def delete_all_user_messages(client: Client, chat_id: int):

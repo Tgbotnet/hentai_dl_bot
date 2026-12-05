@@ -1,19 +1,17 @@
-FROM python:3.11-slim
+FROM python:3.13-slim
 
-# Install ffmpeg + Node.js (needed for hanime.tv WASM signature generation) + build tools for tgcrypto
+# Install ffmpeg (video processing + fallback downloads)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
-    nodejs \
-    npm \
-    gcc \
-    libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY . .
 
-# Install Python dependencies
+# Install Python dependencies first so Docker can cache this layer
+COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
 
 # Make N_m3u8DL-RE executable
 RUN chmod +x binary/N_m3u8DL-RE

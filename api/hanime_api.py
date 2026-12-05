@@ -4,7 +4,6 @@ The public class name HanimeAPI is kept for backwards compatibility with the plu
 All items carry a source prefix ('hcity__' for hentaicity.com, 'oppai__' for oppai.stream).
 """
 
-import base64
 import concurrent.futures
 import html
 import logging
@@ -88,10 +87,7 @@ def _are_same_series(title1: str, title2: str) -> bool:
         return True
 
     # Sub-phrase match
-    if (len(t1) >= 5 and t1 in t2) or (len(t2) >= 5 and t2 in t1):
-        return True
-
-    return False
+    return bool(len(t1) >= 5 and t1 in t2 or len(t2) >= 5 and t2 in t1)
 
 
 class HanimeAPI:

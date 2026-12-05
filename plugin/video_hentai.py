@@ -1,9 +1,9 @@
 import asyncio
+import contextlib
 import logging
 import os
 import re
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
 import aiohttp
@@ -14,17 +14,13 @@ from wzgram.types import (
     InlineKeyboardMarkup,
 )
 
-from api.hanime_api import HanimeAPI, BASE_URL
+from api.hanime_api import HanimeAPI
 from utils.auth import approved_only
 from utils.fsub import force_sub
 from utils.db import get_db
 from utils.catalog import update_catalog
 from utils.poster import download_thumbnail
-from utils.autodelete import track_message, clear_chat_history
-from utils.logger import (
-    log_download_start, log_download_progress, log_upload_complete,
-    log_error, get_main_channel,
-)
+from utils.autodelete import track_message
 from utils.slug_map import get_short_slug, resolve_slug
 
 log = logging.getLogger(__name__)
@@ -144,9 +140,7 @@ def _is_cancelled(chat_id: int) -> bool:
     if chat_id in CANCELLED_DOWNLOADS:
         return True
     dl = ACTIVE_DOWNLOADS.get(chat_id)
-    if dl and dl.get("cancelled"):
-        return True
-    return False
+    return bool(dl and dl.get("cancelled"))
 
 
 class DownloadProgressTracker:
@@ -289,18 +283,14 @@ async def cancel_download_callback(client: Client, callback_query: CallbackQuery
         # Kill the aiohttp session to abort mid-stream
         session = dl_info.get("session")
         if session and not session.closed:
-            try:
+            with contextlib.suppress(Exception):
                 await session.close()
-            except Exception:
-                pass
 
         # Kill any subprocess (ffmpeg, N_m3u8DL-RE)
         proc = dl_info.get("process")
         if proc:
-            try:
+            with contextlib.suppress(Exception):
                 proc.kill()
-            except Exception:
-                pass
 
         # Cancel the asyncio task
         task = dl_info.get("task")
@@ -310,35 +300,27 @@ async def cancel_download_callback(client: Client, callback_query: CallbackQuery
         # Clean up partial file
         filename = dl_info.get("filename")
         if filename and os.path.exists(filename):
-            try:
+            with contextlib.suppress(Exception):
                 os.unlink(filename)
-            except Exception:
-                pass
 
         # Remove from active downloads immediately
         ACTIVE_DOWNLOADS.pop(chat_id, None)
 
-        try:
+        with contextlib.suppress(Exception):
             await callback_query.answer("🛑 Download cancelled!", show_alert=True)
-        except Exception:
-            pass
         await _safe_edit(
             callback_query,
-            f"🛑 **Download Cancelled**\n\n"
-            f"Download was stopped by user."
+            "🛑 **Download Cancelled**\n\n"
+            "Download was stopped by user."
         )
     else:
-        try:
+        with contextlib.suppress(Exception):
             await callback_query.answer("No active download to cancel.", show_alert=True)
-        except Exception:
-            pass
 
 
 async def _safe_edit(callback_query: CallbackQuery, text: str, reply_markup=None):
-    try:
+    with contextlib.suppress(Exception):
         await callback_query.edit_message_text(text, reply_markup=reply_markup)
-    except Exception:
-        pass
 
 
 async def _download_direct(url: str, filename: str, progress_cb=None, referer: str = "", chat_id: int = 0) -> bool:
@@ -408,10 +390,8 @@ async def _download_direct(url: str, filename: str, progress_cb=None, referer: s
         file_size = os.path.getsize(filename)
         if file_size < 50_000:
             log.error("Downloaded file too small (%d bytes), likely not a video: %s", file_size, url)
-            try:
+            with contextlib.suppress(OSError):
                 os.remove(filename)
-            except OSError:
-                pass
             return False
 
         return True
@@ -516,7 +496,6 @@ async def hentaidl(client: Client, callback_query: CallbackQuery):
 
     slug = await resolve_slug(raw_slug)
     chat_id = callback_query.from_user.id
-    username = callback_query.from_user.username
     log.info("=== DOWNLOAD HANDLER === slug=%s quality=%s user=%s", slug, target_quality, chat_id)
 
     # Check cache
@@ -553,10 +532,8 @@ async def hentaidl(client: Client, callback_query: CallbackQuery):
             await db.Name.delete_one({"name": cache_key})
         finally:
             if thumb_path and os.path.exists(thumb_path):
-                try:
+                with contextlib.suppress(OSError):
                     os.unlink(thumb_path)
-                except OSError:
-                    pass
 
     start_time = time.time()
     await _safe_edit(callback_query, f"🚀 **Preparing Download**\n\n[{'░'*12}] 0.0%\n\n⏳ Resolving video stream...")
@@ -672,8 +649,7 @@ async def hentaidl(client: Client, callback_query: CallbackQuery):
             if _is_cancelled(chat_id):
                 log.info("Download cancelled during processing for chat %s", chat_id)
                 if os.path.exists(filename):
-                    try: os.remove(filename)
-                    except OSError: pass
+                    with contextlib.suppress(OSError): os.remove(filename)
                 return
 
             if downloaded and os.path.exists(filename) and os.path.getsize(filename) > 50_000:
@@ -682,8 +658,7 @@ async def hentaidl(client: Client, callback_query: CallbackQuery):
             else:
                 downloaded = False
                 if os.path.exists(filename):
-                    try: os.remove(filename)
-                    except OSError: pass
+                    with contextlib.suppress(OSError): os.remove(filename)
 
         if not downloaded:
             if _is_cancelled(chat_id):
@@ -705,8 +680,7 @@ async def hentaidl(client: Client, callback_query: CallbackQuery):
     if not os.path.exists(filename) or os.path.getsize(filename) < 50_000:
         await _safe_edit(callback_query, "❌ Download produced an empty or corrupted file.")
         if os.path.exists(filename):
-            try: os.remove(filename)
-            except OSError: pass
+            with contextlib.suppress(OSError): os.remove(filename)
         return
 
     # Upload Phase
@@ -811,11 +785,9 @@ async def hentaidl(client: Client, callback_query: CallbackQuery):
         await _safe_edit(callback_query, "❌ Upload to Telegram failed. Please try again.")
     finally:
         if thumb_path and os.path.exists(thumb_path):
-            try: os.unlink(thumb_path)
-            except OSError: pass
+            with contextlib.suppress(OSError): os.unlink(thumb_path)
         if os.path.exists(filename):
-            try: os.remove(filename)
-            except OSError: pass
+            with contextlib.suppress(OSError): os.remove(filename)
         CANCELLED_DOWNLOADS.discard(chat_id)
 
 
@@ -857,7 +829,7 @@ async def batch_download(client: Client, callback_query: CallbackQuery):
 
         pct = (i / total) * 100
         bar = _progress_bar_detailed(pct)
-        try:
+        with contextlib.suppress(Exception):
             await status_msg.edit_text(
                 f"📥 **Batch Download**\n"
                 f"━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -866,8 +838,6 @@ async def batch_download(client: Client, callback_query: CallbackQuery):
                 f"📊 Progress: {i + 1}/{total}\n"
                 f"✅ Done: {succeeded} | ❌ Failed: {failed}"
             )
-        except Exception:
-            pass
 
         # Check cache
         cached = await db.Name.find_one({"name": ep_slug})
@@ -912,8 +882,7 @@ async def batch_download(client: Client, callback_query: CallbackQuery):
 
         if not downloaded or not os.path.exists(filename) or os.path.getsize(filename) < 50_000:
             if os.path.exists(filename):
-                try: os.remove(filename)
-                except OSError: pass
+                with contextlib.suppress(OSError): os.remove(filename)
             failed += 1
             continue
 
@@ -936,11 +905,10 @@ async def batch_download(client: Client, callback_query: CallbackQuery):
             failed += 1
         finally:
             if os.path.exists(filename):
-                try: os.remove(filename)
-                except OSError: pass
+                with contextlib.suppress(OSError): os.remove(filename)
 
     final_bar = _progress_bar_detailed(100.0)
-    try:
+    with contextlib.suppress(Exception):
         await status_msg.edit_text(
             f"✅ **Batch Download Finished!**\n"
             f"━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -949,5 +917,3 @@ async def batch_download(client: Client, callback_query: CallbackQuery):
             f"✅ **Succeeded:** {succeeded}\n"
             f"❌ **Failed:** {failed}"
         )
-    except Exception:
-        pass

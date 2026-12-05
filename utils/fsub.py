@@ -2,6 +2,7 @@
 Force Subscribe — strict channel membership check with caching.
 """
 
+import contextlib
 import logging
 import time as _time
 from functools import wraps
@@ -109,10 +110,8 @@ async def _get_channel_link(client: Client, channel_id: int) -> str:
             )
             link = invite.invite_link
         except Exception:
-            try:
+            with contextlib.suppress(Exception):
                 link = await client.export_chat_invite_link(channel_id)
-            except Exception:
-                pass
 
     if not link:
         link = "https://t.me/+placeholder"
@@ -159,15 +158,11 @@ def force_sub(func):
         if not passed and channel_id:
             if isinstance(update, CallbackQuery):
                 await update.answer("⚠️ Join our channel first!", show_alert=True)
-                try:
+                with contextlib.suppress(Exception):
                     await send_force_sub_message(client, update.from_user.id, channel_id)
-                except Exception:
-                    pass
             else:
-                try:
+                with contextlib.suppress(Exception):
                     await send_force_sub_message(client, update.chat.id, channel_id)
-                except Exception:
-                    pass
             return
 
         return await func(client, update, *args, **kwargs)

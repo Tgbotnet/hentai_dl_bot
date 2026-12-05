@@ -16,8 +16,9 @@ Callback queries:
     rej_<user_id>          — reject from inline button
 """
 
+import contextlib
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from wzgram import Client
 from wzgram.types import (
@@ -60,7 +61,7 @@ async def request_command(client: Client, message: Message):
         "user_id": user.id,
         "username": user.username or "",
         "first_name": user.first_name or "",
-        "requested_at": datetime.now(timezone.utc),
+        "requested_at": datetime.now(UTC),
         "status": "pending",
     })
 
@@ -154,10 +155,8 @@ async def revoke_command(client: Client, message: Message):
     await log_user_action(client, "User revoked", target_id, message.from_user.username)
 
     # Try to notify the user
-    try:
+    with contextlib.suppress(Exception):
         await client.send_message(target_id, "⛔ Your access has been revoked by an admin.")
-    except Exception:
-        pass
 
 
 @admin_only
@@ -241,7 +240,7 @@ async def adduser_command(client: Client, message: Message):
         "user_id": target_id,
         "username": "",
         "approved_by": message.from_user.id,
-        "approved_at": datetime.now(timezone.utc),
+        "approved_at": datetime.now(UTC),
     })
 
     await message.reply_text(f"✅ User `{target_id}` has been directly approved.")
@@ -316,7 +315,7 @@ async def _approve_user(client: Client, target_id: int, admin_id: int, admin_use
             "user_id": target_id,
             "username": username,
             "approved_by": admin_id,
-            "approved_at": datetime.now(timezone.utc),
+            "approved_at": datetime.now(UTC),
         }},
         upsert=True,
     )
@@ -330,10 +329,8 @@ async def _approve_user(client: Client, target_id: int, admin_id: int, admin_use
     await log_user_action(client, "User approved", target_id, admin_username)
 
     # Try to notify the user
-    try:
+    with contextlib.suppress(Exception):
         await client.send_message(target_id, "🎉 Your access request has been approved! You can now use /search.")
-    except Exception:
-        pass
 
 
 async def _reject_user(client: Client, target_id: int, admin_username: str | None):
@@ -348,7 +345,5 @@ async def _reject_user(client: Client, target_id: int, admin_username: str | Non
     await log_user_action(client, "User rejected", target_id, admin_username)
 
     # Try to notify the user
-    try:
+    with contextlib.suppress(Exception):
         await client.send_message(target_id, "❌ Your access request has been rejected.")
-    except Exception:
-        pass

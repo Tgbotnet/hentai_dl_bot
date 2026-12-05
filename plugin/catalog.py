@@ -8,13 +8,13 @@ Callback data format: cat_<series_slug>
 """
 
 import asyncio
+import contextlib
 import logging
 
 from wzgram import Client
 from wzgram.types import CallbackQuery
 
 from utils.catalog import get_catalog_episodes
-from utils.db import get_db
 from utils.autodelete import track_message
 
 log = logging.getLogger(__name__)
@@ -61,13 +61,11 @@ async def catalog_episodes_callback(client: Client, callback_query: CallbackQuer
         except Exception:
             log.warning("Failed to send episode %s to user %s", ep_slug, user_id)
             # User might not have started the bot — try to notify
-            try:
+            with contextlib.suppress(Exception):
                 await callback_query.answer(
                     "❌ I can't send you messages. Please /start the bot first.",
                     show_alert=True,
                 )
-            except Exception:
-                pass
             return
 
         # Small delay between sends to avoid Telegram flood limits

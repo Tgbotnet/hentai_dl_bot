@@ -1,14 +1,12 @@
-import asyncio
+import contextlib
 import logging
 import os
-import re
-from wzgram import Client, filters
+from wzgram import Client
 from wzgram.types import (
     Message,
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
-    BotCommand,
 )
 
 from utils.db import get_db
@@ -133,20 +131,16 @@ async def delete_callback_handler(client: Client, callback_query: CallbackQuery)
                     msg_id = updated_doc.get("msg_id")
                     main_channel = await get_main_channel()
                     if msg_id and main_channel:
-                        try:
+                        with contextlib.suppress(Exception):
                             await client.delete_messages(main_channel, msg_id)
-                        except Exception:
-                            pass
                     await db.catalog.delete_one({"series": series_slug})
 
         # 3. Clean local temp file if exists
         for ext in [".mp4", ".mkv", ".ts"]:
             fpath = f"{slug}{ext}"
             if os.path.exists(fpath):
-                try:
+                with contextlib.suppress(Exception):
                     os.unlink(fpath)
-                except Exception:
-                    pass
 
         await callback_query.answer(f"✅ Deleted '{slug}' from database!", show_alert=True)
         text, keyboard = await build_delete_menu(page=page)

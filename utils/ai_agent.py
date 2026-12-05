@@ -10,11 +10,11 @@ import os
 import json
 import asyncio
 import logging
-from typing import Optional, Dict, List, Any
-from datetime import datetime
+from typing import Any
+from datetime import UTC, datetime
 
 import aiohttp
-from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+from pymongo.asynchronous.database import AsyncDatabase
 
 log = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ class AIAgentConfig:
         model: str = "gpt-3.5-turbo",
         temperature: float = 0.7,
         max_tokens: int = 2000,
-        system_prompt: Optional[str] = None,
+        system_prompt: str | None = None,
         enabled: bool = False,
     ):
         self.api_base_url = api_base_url
@@ -39,8 +39,8 @@ class AIAgentConfig:
         self.max_tokens = max_tokens
         self.system_prompt = system_prompt or self._default_system_prompt()
         self.enabled = enabled
-        self.created_at = datetime.utcnow()
-        self.updated_at = datetime.utcnow()
+        self.created_at = datetime.now(UTC)
+        self.updated_at = datetime.now(UTC)
 
     def _default_system_prompt(self) -> str:
         """Default system prompt defining agent identity and constraints"""
@@ -88,7 +88,7 @@ BEHAVIOR GUIDELINES:
 5. Respect rate limits and provider terms of service
 6. Maintain a helpful, professional tone"""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for MongoDB storage"""
         return {
             "api_base_url": self.api_base_url,
@@ -103,7 +103,7 @@ BEHAVIOR GUIDELINES:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "AIAgentConfig":
+    def from_dict(cls, data: dict[str, Any]) -> "AIAgentConfig":
         """Create from dictionary (MongoDB document)"""
         obj = cls(
             api_base_url=data.get("api_base_url", "https://api.openai.com/v1"),
@@ -114,19 +114,19 @@ BEHAVIOR GUIDELINES:
             system_prompt=data.get("system_prompt"),
             enabled=data.get("enabled", False),
         )
-        obj.created_at = data.get("created_at", datetime.utcnow())
-        obj.updated_at = data.get("updated_at", datetime.utcnow())
+        obj.created_at = data.get("created_at", datetime.now(UTC))
+        obj.updated_at = data.get("updated_at", datetime.now(UTC))
         return obj
 
 
 class AIAgent:
     """Main AI Agent class for autonomous operations"""
     
-    def __init__(self, db: AsyncIOMotorDatabase):
+    def __init__(self, db: AsyncDatabase):
         self.db = db
-        self.config: Optional[AIAgentConfig] = None
+        self.config: AIAgentConfig | None = None
         self.tools_dir = os.path.join(os.path.dirname(__file__), "..", "tools")
-        self.session: Optional[aiohttp.ClientSession] = None
+        self.session: aiohttp.ClientSession | None = None
 
     async def initialize(self):
         """Load config from database and setup"""
@@ -148,7 +148,7 @@ class AIAgent:
         if not self.config:
             return
         
-        self.config.updated_at = datetime.utcnow()
+        self.config.updated_at = datetime.now(UTC)
         doc = self.config.to_dict()
         doc["_id"] = "ai_agent"
         
@@ -168,7 +168,7 @@ class AIAgent:
     async def chat(
         self,
         user_message: str,
-        conversation_history: Optional[List[Dict]] = None,
+        conversation_history: list[dict] | None = None,
     ) -> str:
         """
         Send message to AI agent and get response
@@ -230,7 +230,7 @@ class AIAgent:
                 else:
                     return "❌ Unexpected API response format"
         
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return "⏱️ AI request timed out. Check API base URL."
         except aiohttp.ClientError as e:
             log.error(f"AI HTTP error: {e}")
@@ -267,7 +267,6 @@ class AIAgent:
         
         try:
             # Import tool dynamically
-            tool_path = os.path.join(self.tools_dir, tool_name)
             spec = __import__(f"tools.{tool_name}", fromlist=[tool_name])
             
             # Assume tool has a main() coroutine or function
@@ -289,10 +288,10 @@ class AIAgent:
 
 
 # Global AI Agent instance
-_ai_agent: Optional[AIAgent] = None
+_ai_agent: AIAgent | None = None
 
 
-async def get_ai_agent(db: AsyncIOMotorDatabase) -> AIAgent:
+async def get_ai_agent(db: AsyncDatabase) -> AIAgent:
     """Get or create global AI Agent instance"""
     global _ai_agent
     if _ai_agent is None:

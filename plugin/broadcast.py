@@ -7,6 +7,7 @@ Commands:
 """
 
 import asyncio
+import contextlib
 import logging
 
 from wzgram import Client
@@ -71,10 +72,8 @@ async def broadcast_command(client: Client, message: Message):
 
         # Update progress every 10 users
         if i % 10 == 0 or i == total:
-            try:
+            with contextlib.suppress(Exception):
                 await progress_msg.edit_text(f"📢 Broadcasting... {i}/{total}")
-            except Exception:
-                pass
 
         # Small delay to avoid flood limits
         await asyncio.sleep(0.1)

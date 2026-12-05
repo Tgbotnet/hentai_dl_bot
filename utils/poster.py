@@ -11,6 +11,7 @@ Telegram notes:
   - Max thumbnail size: 200KB (Telegram ignores larger ones silently)
 """
 
+import contextlib
 import logging
 import os
 import subprocess
@@ -60,10 +61,8 @@ def _webp_to_jpg(webp_path: str) -> str | None:
         log.warning("ffmpeg not available for webp conversion: %s", e)
     # Clean up failed output
     if os.path.exists(jpg_path):
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(jpg_path)
-        except OSError:
-            pass
     return None
 
 
@@ -75,24 +74,28 @@ async def _fetch_image(url: str) -> tuple[bytes, str] | None:
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
             timeout = aiohttp.ClientTimeout(total=20, connect=8)
-            async with aiohttp.ClientSession(headers=_HEADERS, timeout=timeout) as session:
-                async with session.get(url) as resp:
-                    if resp.status != 200:
-                        log.warning("Poster fetch attempt %d: HTTP %d for %s",
-                                    attempt, resp.status, url[:80])
-                        if resp.status in (404, 403, 410):
-                            return None  # no point retrying
-                        continue
+            async with (
+                aiohttp.ClientSession(headers=_HEADERS, timeout=timeout) as session,
+                session.get(url) as resp,
+            ):
+                if resp.status != 200:
+                    log.warning(
+                        "Poster fetch attempt %d: HTTP %d for %s",
+                        attempt, resp.status, url[:80],
+                    )
+                    if resp.status in (404, 403, 410):
+                        return None  # no point retrying
+                    continue
 
-                    ct = resp.content_type or ""
-                    data = await resp.read()
+                ct = resp.content_type or ""
+                data = await resp.read()
 
-                    if len(data) < _MIN_BYTES:
-                        log.warning("Poster too small (%d bytes) on attempt %d", len(data), attempt)
-                        continue
+                if len(data) < _MIN_BYTES:
+                    log.warning("Poster too small (%d bytes) on attempt %d", len(data), attempt)
+                    continue
 
-                    log.info("Poster fetched: %d bytes, ct=%s (attempt %d)", len(data), ct, attempt)
-                    return data, ct
+                log.info("Poster fetched: %d bytes, ct=%s (attempt %d)", len(data), ct, attempt)
+                return data, ct
 
         except Exception as e:
             log.warning("Poster fetch attempt %d failed: %s", attempt, e)
@@ -155,10 +158,8 @@ async def download_poster(url: str, for_thumbnail: bool = False) -> str | None:
     # For send_photo (catalog channel), must be JPEG/PNG — convert webp
     if ext == ".webp":
         jpg = _webp_to_jpg(tmp_path)
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(tmp_path)
-        except OSError:
-            pass
         if jpg:
             return jpg
         log.warning("webp→jpg failed, poster unavailable for send_photo: %s", url[:80])

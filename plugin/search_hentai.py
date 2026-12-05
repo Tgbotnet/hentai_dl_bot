@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 
 from wzgram import Client
@@ -208,11 +209,9 @@ async def hentaisearch(client: Client, message: Message):
 
     except Exception:
         log.exception("Unhandled error in hentaisearch")
-        try:
+        with contextlib.suppress(Exception):
             await client.send_message(
                 chat_id=message.chat.id,
                 text="⚠️ An unexpected error occurred while searching. Please try again.",
                 reply_markup=get_main_reply_keyboard(),
             )
-        except Exception:
-            pass

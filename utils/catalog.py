@@ -9,10 +9,10 @@ updated.
 MongoDB collection: MangaDb.catalog
 """
 
-import asyncio
+import contextlib
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from wzgram import Client
 from wzgram.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -127,7 +127,7 @@ async def update_catalog(
         f"episodes.{slug}": episode_data,
         "series_name":      display_name,
         "tags":             tags,
-        "updated_at":       datetime.now(timezone.utc),
+        "updated_at":       datetime.now(UTC),
     }
     # Only overwrite stored poster_url if we have a non-empty one
     if poster_url:
@@ -229,10 +229,8 @@ async def update_catalog(
         log.exception("Failed to create catalog message for series=%s", series_slug)
     finally:
         if poster_path and os.path.exists(poster_path):
-            try:
+            with contextlib.suppress(OSError):
                 os.unlink(poster_path)
-            except OSError:
-                pass
 
     return catalog_doc
 
