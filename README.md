@@ -20,6 +20,8 @@ A powerful Telegram bot to search, stream, and download hentai videos directly t
 - 📣 **Broadcast** — Send announcements to all approved users
 - 📝 **Log Channel** — Track searches, downloads, and admin actions
 - 🖼 **Waifu Welcome** — Random waifu images on /start
+- 🎛 **Quick Panel** — Inline panel with server stats and the command guide
+- 📊 **Server Stats** — `/vps_stats` shows uptime, CPU, RAM, disk and live network speed
 
 ---
 
@@ -29,8 +31,10 @@ A powerful Telegram bot to search, stream, and download hentai videos directly t
 
 | Command | Description |
 |---|---|
-| `/start` | Welcome message with bot info |
+| `/start` | Welcome message with bot info and the quick panel |
+| `/help` | Full command guide (admin section for admins) |
 | `/search <name>` | Search for hentai by name |
+| `/vps_stats` | Server status: uptime, CPU, RAM, storage, network speed |
 | `/request` | Request access to use the bot |
 | `/archive <series>` | Browse archived episodes of a series |
 | `/series` | List all archived series |
@@ -282,7 +286,7 @@ Both engines are automatically installed during setup. N_m3u8DL-RE is bundled in
 ## 🧰 Tech Stack
 
 - **[WZGram](https://github.com/rjriajul/wzgram)** — High-performance async Telegram MTProto framework (active Pyrogram fork)
-- **[Motor](https://motor.readthedocs.io/)** — Async MongoDB driver
+- **[PyMongo](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/)** — Async MongoDB driver
 - **[aiohttp](https://aiohttp.readthedocs.io/)** — Async HTTP client
 - **[N_m3u8DL-RE](https://github.com/nilaoda/N_m3u8DL-RE)** — HLS stream downloader
 - **[FFmpeg](https://ffmpeg.org/)** — Video processing and stream downloading

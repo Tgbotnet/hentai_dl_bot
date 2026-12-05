@@ -16,7 +16,7 @@ from wzgram.handlers import MessageHandler, CallbackQueryHandler
 
 from utils.db import init_db
 
-from plugin.start import start_command, checksub_callback
+from plugin.start import start_command, help_command, ui_callback, checksub_callback
 from plugin.search_hentai import hentaisearch
 from plugin.info_hentai import infohentai, episode_info
 from plugin.video_hentai import hentailink, hentaidl, batch_download, cancel_download_callback
@@ -34,6 +34,7 @@ from plugin.archive import archive_command, series_command
 from plugin.catalog import catalog_episodes_callback
 from plugin.broadcast import broadcast_command
 from plugin.oppai_auth import oppai_login_command, oppai_logout_command, oppai_status_command
+from plugin.vps import vps_stats_command, vps_refresh_callback
 from utils.autodelete import start_autodelete_loop, autodelete_message_middleware, autodelete_callback_middleware
 
 # ── Logging ─────────────────────────────────────────────────────────────
@@ -113,6 +114,8 @@ async def main():
 
     # ── Command handlers (registered FIRST — commands take priority) ────
     bot.add_handler(MessageHandler(start_command, filters.command("start")))
+    bot.add_handler(MessageHandler(help_command, filters.command("help")))
+    bot.add_handler(MessageHandler(vps_stats_command, filters.command("vps_stats")))
 
     # Admin commands
     bot.add_handler(MessageHandler(addadmin_command, filters.command("addadmin")))
@@ -165,12 +168,16 @@ async def main():
     bot.add_handler(CallbackQueryHandler(approve_callback, filters.regex(r"^apr_")))
     bot.add_handler(CallbackQueryHandler(reject_callback, filters.regex(r"^rej_")))
     bot.add_handler(CallbackQueryHandler(checksub_callback, filters.regex(r"^checksub$")))
+    bot.add_handler(CallbackQueryHandler(ui_callback, filters.regex(r"^ui:")))
+    bot.add_handler(CallbackQueryHandler(vps_refresh_callback, filters.regex(r"^vps:refresh$")))
 
     # Set bot commands visible in Telegram menu
     await bot.start()
 
     await bot.set_bot_commands([
         BotCommand("start", "Start the bot"),
+        BotCommand("help", "Commands & how to use the bot"),
+        BotCommand("vps_stats", "Server status, CPU, RAM, disk, network"),
         BotCommand("delete", "Delete downloaded files from MongoDB & channels"),
         BotCommand("request", "Request access to use the bot"),
         BotCommand("archive", "Browse archived episodes"),
