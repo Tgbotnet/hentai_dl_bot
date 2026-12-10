@@ -4,7 +4,7 @@ Catalog callback handler.
 When a user taps "📁 Get Episodes" on a catalog message in the main channel,
 this handler sends them all cached episode file_ids privately.
 
-Callback data format: cat_<series_slug>
+Callback data format: cat_<key> (see utils.catalog.catalog_key)
 """
 
 import asyncio
@@ -14,24 +14,37 @@ import logging
 from wzgram import Client
 from wzgram.types import CallbackQuery
 
-from utils.catalog import get_catalog_episodes
+from utils.catalog import catalog_key, catalog_keyboard, resolve_catalog_entry
 from utils.autodelete import track_message
 
 log = logging.getLogger(__name__)
 
 
 async def catalog_episodes_callback(client: Client, callback_query: CallbackQuery):
-    """Handle cat_<series_slug> callbacks — send episodes to user privately."""
-    series_slug = callback_query.data.split("_", 1)[1]
+    """Handle cat_<key> callbacks — send episodes to user privately."""
+    key = callback_query.data.split("_", 1)[1]
     user_id = callback_query.from_user.id
 
-    log.info("Catalog request: series=%s user=%s", series_slug, user_id)
+    log.info("Catalog request: key=%s user=%s", key, user_id)
 
-    episodes = await get_catalog_episodes(series_slug)
+    catalog_doc = await resolve_catalog_entry(key)
+    episodes = catalog_doc.get("episodes", {}) if catalog_doc else {}
+    series_slug = catalog_doc.get("series", key) if catalog_doc else key
 
     if not episodes:
         await callback_query.answer("❌ No episodes downloaded yet.", show_alert=True)
         return
+
+    # Cards posted with the old clipped slug get their button rewritten so the
+    # next tap resolves exactly instead of falling back to a prefix match.
+    message = callback_query.message
+    if key != catalog_key(series_slug) and message is not None:
+        with contextlib.suppress(Exception):
+            await client.edit_message_reply_markup(
+                chat_id=message.chat.id,
+                message_id=message.id,
+                reply_markup=catalog_keyboard(series_slug),
+            )
 
     await callback_query.answer(f"📤 Sending {len(episodes)} episode(s)...")
 

@@ -10,8 +10,10 @@ MongoDB collection: MangaDb.catalog
 """
 
 import contextlib
+import hashlib
 import logging
 import os
+import re
 from datetime import datetime, UTC
 
 from wzgram import Client
@@ -51,12 +53,20 @@ def _build_caption(series_name: str, tags: list[str], episode_count: int) -> str
     )
 
 
-def _build_keyboard(series_slug: str) -> InlineKeyboardMarkup:
-    cb_data = f"cat_{series_slug}"
-    if len(cb_data.encode("utf-8")) > 64:
-        cb_data = cb_data[:64]
+def catalog_key(series_slug: str) -> str:
+    """
+    Compact, stable key for a series, safe as Telegram callback data.
+
+    Telegram caps callback_data at 64 bytes, so a full slug does not fit for
+    long titles. Hashing keeps the button valid for every title and stays
+    stable across restarts because it only depends on the series slug.
+    """
+    return hashlib.md5(series_slug.encode("utf-8")).hexdigest()[:12]
+
+
+def catalog_keyboard(series_slug: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("📁 Get Episodes", callback_data=cb_data)]
+        [InlineKeyboardButton("📁 Get Episodes", callback_data=f"cat_{catalog_key(series_slug)}")]
     ])
 
 
@@ -125,6 +135,7 @@ async def update_catalog(
 
     update_fields: dict = {
         f"episodes.{slug}": episode_data,
+        "catalog_id":       catalog_key(series_slug),
         "series_name":      display_name,
         "tags":             tags,
         "updated_at":       datetime.now(UTC),
@@ -153,7 +164,7 @@ async def update_catalog(
 
     episode_count    = len(catalog_doc.get("episodes", {}))
     caption          = _build_caption(display_name, tags, episode_count)
-    keyboard         = _build_keyboard(series_slug)
+    keyboard         = catalog_keyboard(series_slug)
 
     main_channel = await get_main_channel()
     if not main_channel:
@@ -237,13 +248,44 @@ async def update_catalog(
 
 # ── Episode retrieval ─────────────────────────────────────────────────────────
 
-async def get_catalog_episodes(series_slug: str) -> dict:
+async def resolve_catalog_entry(key: str) -> dict | None:
     """
-    Retrieve all episodes for a series from the catalog.
-    Returns {episode_slug: {file_id, name, file_size}} or {}.
+    Find the series document behind a catalog button key.
+
+    Accepts the compact key, a full series slug (posted by older builds) or a
+    series slug that those builds clipped to fit the old 64-character budget.
+    Returns the catalog document or None.
     """
+    if not key:
+        return None
+
     db = get_db()
-    doc = await db.catalog.find_one({"series": series_slug})
-    if not doc:
-        return {}
-    return doc.get("episodes", {})
+
+    doc = await db.catalog.find_one({"catalog_id": key})
+    if doc:
+        return doc
+
+    doc = await db.catalog.find_one({"series": key})
+    if doc:
+        return doc
+
+    # Cards posted before compact keys carry a clipped slug, i.e. a prefix of
+    # the series slug. Recovering it lets those messages keep working.
+    if len(key) < 8:
+        return None
+
+    matches = []
+    async for candidate in db.catalog.find({"series": {"$regex": f"^{re.escape(key)}"}}):
+        matches.append(candidate)
+        if len(matches) >= 10:
+            break
+
+    if not matches:
+        return None
+
+    best = max(matches, key=lambda d: len(d.get("episodes", {})))
+    log.warning(
+        "Legacy catalog key %r matched %d series — using %s",
+        key, len(matches), best.get("series"),
+    )
+    return best
