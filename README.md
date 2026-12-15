@@ -16,6 +16,7 @@ A powerful Telegram bot to search, stream, and download hentai videos directly t
 - 📢 **Channel Archiving** — Automatically sends downloads to your main channel
 - 🔐 **User Approval System** — Request-based access with admin approve/reject
 - 🛡 **Admin Management** — Multi-admin support with owner privileges
+- 👑 **Configurable Owner** — Set `OWNER_ID` to designate the bot owner
 - 📋 **Force Subscribe** — Require users to join your channel before using the bot
 - 📣 **Broadcast** — Send announcements to all approved users
 - 📝 **Log Channel** — Track searches, downloads, and admin actions
@@ -248,7 +249,7 @@ os.environ["MONGO_URL"] = "your_mongo_url"
 
 ## 🛠 Post-Deploy Setup
 
-1. **Start the bot** — Send `/start` to become the owner
+1. **Set the owner (optional)** — Add `OWNER_ID=<telegram_user_id>` to `.env` to designate the owner. If unset, the first user to send `/start` becomes the owner.
 2. **Create a Telegram channel** — This will be your archive/force-sub channel
 3. **Add the bot as admin** to that channel (needs permission to post and check members)
 4. **Set the main channel** — `/setchannel <channel_id>` (e.g., `/setchannel -1001234567890`)

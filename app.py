@@ -15,6 +15,7 @@ from wzgram.types import BotCommand
 from wzgram.handlers import MessageHandler, CallbackQueryHandler
 
 from utils.db import init_db
+from utils.auth import configure_owner
 
 from plugin.start import start_command, help_command, ui_callback, checksub_callback
 from plugin.search_hentai import hentaisearch
@@ -49,6 +50,7 @@ API_ID         = os.environ.get("API_ID")
 API_HASH       = os.environ.get("API_HASH")
 BOT_TOKEN      = os.environ.get("BOT_TOKEN")
 MONGO_URL      = os.environ.get("MONGO_URL")
+OWNER_ID       = os.environ.get("OWNER_ID")
 
 _missing = [k for k, v in {
     "API_ID": API_ID,
@@ -62,6 +64,14 @@ if _missing:
     sys.exit(1)
 
 API_ID = int(API_ID)
+if OWNER_ID:
+    try:
+        OWNER_ID = int(OWNER_ID)
+        if OWNER_ID <= 0:
+            raise ValueError
+    except ValueError:
+        log.critical("OWNER_ID must be a positive Telegram user ID.")
+        sys.exit(1)
 
 # ── Bot client ──────────────────────────────────────────────────────────
 bot = Client(
@@ -79,6 +89,9 @@ bot.mongo_url = MONGO_URL
 
 async def main():
     await init_db(MONGO_URL)
+    if OWNER_ID:
+        await configure_owner(OWNER_ID)
+
     from api.hanime_api import HanimeAPI
     await HanimeAPI.load_saved_session()
 
