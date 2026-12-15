@@ -16,6 +16,7 @@ Works with both Message and CallbackQuery handlers.
 """
 
 import logging
+from datetime import UTC, datetime
 from functools import wraps
 
 from wzgram.types import Message, CallbackQuery
@@ -23,6 +24,38 @@ from wzgram.types import Message, CallbackQuery
 from utils.db import get_db
 
 log = logging.getLogger(__name__)
+
+
+async def configure_owner(user_id: int):
+    """Make the configured user the bot owner and ensure they have access."""
+    db = get_db()
+    now = datetime.now(UTC)
+
+    await db.admins.update_many(
+        {"role": "owner", "user_id": {"$ne": user_id}},
+        {"$set": {"role": "admin"}},
+    )
+    await db.admins.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {"user_id": user_id, "role": "owner"},
+            "$setOnInsert": {"added_at": now},
+        },
+        upsert=True,
+    )
+    await db.approved_users.update_one(
+        {"user_id": user_id},
+        {
+            "$setOnInsert": {
+                "user_id": user_id,
+                "username": "",
+                "approved_by": user_id,
+                "approved_at": now,
+            }
+        },
+        upsert=True,
+    )
+    log.info("Configured owner: user_id=%s", user_id)
 
 
 async def is_admin(user_id: int) -> bool:
