@@ -7,7 +7,7 @@ Type=simple
 User=root
 WorkingDirectory=/root/hentai_dl_bot
 EnvironmentFile=/root/hentai_dl_bot/.env
-ExecStart=/root/hentai_dl_bot/venv/bin/python3 app.py
+ExecStart=/root/hentai_dl_bot/venv/bin/python3 -m app
 Restart=always
 RestartSec=10
 

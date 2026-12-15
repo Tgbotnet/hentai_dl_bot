@@ -126,7 +126,7 @@ Then configure and start:
 ```bash
 nano .env                    # Fill in your credentials
 source venv/bin/activate     # Activate virtual environment
-python3 app.py               # Start the bot
+python3 -m app                # Start the bot
 ```
 
 #### Run as a Systemd Service (auto-restart on crash/reboot)
@@ -241,7 +241,7 @@ os.environ["API_HASH"] = "your_api_hash"
 os.environ["BOT_TOKEN"] = "your_bot_token"
 os.environ["MONGO_URL"] = "your_mongo_url"
 
-!python3 app.py
+!python3 -m app
 ```
 
 ---

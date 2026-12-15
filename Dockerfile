@@ -16,4 +16,4 @@ COPY . .
 # Make N_m3u8DL-RE executable
 RUN chmod +x binary/N_m3u8DL-RE
 
-CMD ["python", "app.py"]
+CMD ["python", "-m", "app"]

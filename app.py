@@ -207,5 +207,9 @@ async def main():
     log.info("Bot stopped.")
 
 
-if __name__ == "__main__":
+def run():
     bot.run(main())
+
+
+if __name__ == "__main__":
+    run()
