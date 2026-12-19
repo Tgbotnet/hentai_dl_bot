@@ -11,13 +11,14 @@ from utils.db import get_db
 
 log = logging.getLogger(__name__)
 
-# Default search source: 'both' | 'hcity' | 'oppai'
-DEFAULT_SOURCE = "both"
+# Default search source: 'htv' | 'hdb' | 'hcity' | 'oppai' | 'both'
+DEFAULT_SOURCE = "htv"
 
-BUTTON_HENTAICITY = "🏙️ HentaiCity (Default)"
-BUTTON_HENTAI_TV = "🌐 Hentai.tv (Default)"  # Backwards compatibility alias
+BUTTON_HENTAI_TV = "🌐 Hentai.tv (Default)"
+BUTTON_HENTAI_DB = "🗄️ HentaiDB"
+BUTTON_HENTAICITY = "🏙️ HentaiCity"
 BUTTON_OPPAI_STREAM = "✨ Oppai.stream (4K)"
-BUTTON_BOTH_SOURCES = "🔍 Search Both Sources"
+BUTTON_BOTH_SOURCES = "🔍 Search All Sources"
 BUTTON_SERIES_ARCHIVE = "📂 Series Archive"
 
 
@@ -25,6 +26,10 @@ def get_main_reply_keyboard() -> ReplyKeyboardMarkup:
     """Return persistent Custom Reply Keyboard for search mode selection."""
     return ReplyKeyboardMarkup(
         [
+            [
+                KeyboardButton(BUTTON_HENTAI_TV),
+                KeyboardButton(BUTTON_HENTAI_DB),
+            ],
             [
                 KeyboardButton(BUTTON_HENTAICITY),
                 KeyboardButton(BUTTON_OPPAI_STREAM),
@@ -71,22 +76,21 @@ def get_guide_inline_keyboard() -> InlineKeyboardMarkup:
 
 
 async def get_user_search_source(user_id: int) -> str:
-    """Get the active search source preference for a user ('both', 'hcity', 'oppai')."""
+    """Get the active search source preference for a user ('both', 'htv', 'hdb', 'hcity', 'oppai')."""
     try:
         db = get_db()
         doc = await db.user_preferences.find_one({"user_id": user_id})
         if doc and doc.get("search_source"):
             src = doc["search_source"]
-            if src == "htv":
-                return "hcity"
-            return src
+            if src in ("htv", "hdb", "hcity", "oppai", "both"):
+                return src
     except Exception as e:
         log.warning("Failed to get search source for user %s: %s", user_id, e)
     return DEFAULT_SOURCE
 
 
 async def set_user_search_source(user_id: int, source: str) -> None:
-    """Set the active search source preference for a user ('both', 'hcity', 'oppai')."""
+    """Set the active search source preference for a user ('both', 'htv', 'hdb', 'hcity', 'oppai')."""
     try:
         db = get_db()
         await db.user_preferences.update_one(

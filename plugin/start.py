@@ -45,17 +45,17 @@ WELCOME_TEXT = ui.card(
     "Search, stream and download your favorite titles straight into Telegram.",
     ui.mono(
         ui.row("Search", "type any title", 8),
-        ui.row("Source", "HentaiCity · Oppai", 8),
+        ui.row("Source", "Hentai.tv · HentaiDB", 8),
         ui.row("Quality", "1080p · 4K", 8),
     ),
     "💬 **Type a hentai name to search** — or tap a search-mode button on the keyboard below.",
-    footer="⚡ hentaicity.com · oppai.stream · FFmpeg\n👨‍💻 Created by Mr. Aman",
+    footer="⚡ hentai.tv · hentaidb.xyz · hentaicity.com · oppai.stream · FFmpeg\n👨‍💻 Created by Mr. Aman",
 )
 
 PANEL_TEXT = ui.card(
     "🎛️ QUICK PANEL",
     "Pick a destination below. Your search keyboard stays at the bottom of the chat.",
-    footer="⚡ Powered by hentaicity.com & oppai.stream",
+    footer="⚡ Powered by hentai.tv, hentaidb.xyz, hentaicity.com & oppai.stream",
 )
 
 OWNER_SETUP_TEXT = ui.card(
@@ -121,7 +121,8 @@ def guide_text(is_admin_user: bool) -> str:
     blocks = [
         "🔍 **Searching**",
         "Send any title as a message to search. The keyboard below switches between "
-        "**HentaiCity** (1080p), **Oppai.stream** (4K) and **both sources**.",
+        "**Hentai.tv** (default), **HentaiDB**, **HentaiCity** (1080p), "
+        "**Oppai.stream** (4K) and **all sources**.",
         "👤 **Commands**",
         ui.mono(*(ui.row(cmd, desc, 12) for cmd, desc in USER_GUIDE_ROWS)),
     ]
@@ -130,7 +131,11 @@ def guide_text(is_admin_user: bool) -> str:
             "🛡 **Admin commands**",
             ui.mono(*(ui.row(cmd, desc, 12) for cmd, desc in ADMIN_GUIDE_ROWS)),
         ])
-    return ui.card("📖 COMMAND GUIDE", *blocks, footer="⚡ hentaicity.com · oppai.stream · FFmpeg")
+    return ui.card(
+        "📖 COMMAND GUIDE",
+        *blocks,
+        footer="⚡ hentai.tv · hentaidb.xyz · hentaicity.com · oppai.stream · FFmpeg",
+    )
 
 
 def _get_sorted_welcome_images() -> list[str]:

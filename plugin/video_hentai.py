@@ -27,7 +27,7 @@ log = logging.getLogger(__name__)
 
 N_M3U8DL_RE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "binary", "N_m3u8DL-RE")
 
-DOWNLOAD_TIMEOUT = 120
+DOWNLOAD_TIMEOUT = 1800
 FFMPEG_TIMEOUT = 60
 N_M3U8DL_TIMEOUT = 60
 
@@ -330,7 +330,7 @@ async def _download_direct(url: str, filename: str, progress_cb=None, referer: s
         elif "oppai.stream" in url or "myspacecat.pictures" in url:
             referer = "https://oppai.stream/"
         elif not referer:
-            referer = "https://www.hentaicity.com/"
+            referer = "https://hentai.tv/"
 
         timeout = aiohttp.ClientTimeout(total=DOWNLOAD_TIMEOUT, connect=10, sock_read=60)
         connector = aiohttp.TCPConnector(limit=5, force_close=False)
@@ -464,7 +464,8 @@ async def _download_hls_ffmpeg(url: str, filename: str, progress_cb=None, refere
 
 
 def _extract_series_name(slug: str) -> str:
-    s = slug.replace("hcity__", "").replace("htv__", "").replace("oppai__", "")
+    s = slug.replace("hdb__", "").replace("hcity__", "").replace("htv__", "").replace("oppai__", "")
+    s = re.sub(r"~\d+$", "", s)
     s = re.sub(r"-episode-\d+$", "", s, flags=re.I)
     s = re.sub(r"[-_]\d+$", "", s)
     return s.replace("-", " ").strip().title()
@@ -550,7 +551,7 @@ async def hentaidl(client: Client, callback_query: CallbackQuery):
     dl_url = data.get("dl_url", "")
 
     if not dl_url and not streams:
-        is_oppai = "oppai" in slug
+        is_oppai = slug.startswith("oppai__")
         extra = "\n\n💡 *If this title is on Oppai, it may require `/oppai_login`.*" if is_oppai else ""
         await _safe_edit(
             callback_query,
@@ -581,7 +582,7 @@ async def hentaidl(client: Client, callback_query: CallbackQuery):
     
     primary_stream = streams[0] if streams else {}
     ext = primary_stream.get("extension") or ("webm" if dl_url.endswith(".webm") else "mp4")
-    referer = primary_stream.get("referer", "https://www.hentaicity.com/")
+    referer = primary_stream.get("referer", "https://hentai.tv/")
     quality_label = primary_stream.get("label", "1080p")
     filename = f"{slug}.{ext}"
 
@@ -664,7 +665,7 @@ async def hentaidl(client: Client, callback_query: CallbackQuery):
             if _is_cancelled(chat_id):
                 return
             elapsed = int(time.time() - start_time)
-            is_oppai = "oppai" in slug
+            is_oppai = slug.startswith("oppai__")
             err_extra = "\n\n💡 *Note: If this title requires an account, use `/oppai_login`.*" if is_oppai else ""
             await _safe_edit(
                 callback_query,
@@ -709,7 +710,7 @@ async def hentaidl(client: Client, callback_query: CallbackQuery):
             info = await asyncio.to_thread(hanime_api.details, slug)
             series_name = _extract_series_name(slug)
             tags_str = ", ".join(info.get("tags", [])[:5])
-            brand = info.get("brand") or "hentaicity.com"
+            brand = info.get("brand") or "hentai.tv"
             caption = (
                 f"🎬 **{info.get('title') or slug}**\n\n"
                 f"✨ **Quality:** {quality_label}\n"
@@ -864,7 +865,7 @@ async def batch_download(client: Client, callback_query: CallbackQuery):
         streams = data.get("streams", [])
         primary_stream = streams[0] if streams else {}
         ext = primary_stream.get("extension") or ("webm" if dl_url.endswith(".webm") else "mp4")
-        referer = primary_stream.get("referer", "https://www.hentaicity.com/")
+        referer = primary_stream.get("referer", "https://hentai.tv/")
         quality_label = primary_stream.get("label", "1080p")
         filename = f"{ep_slug}.{ext}"
         downloaded = False

@@ -34,6 +34,8 @@ def _extract_series_slug(episode_slug: str) -> str:
     "ane-yome-quartet-2" -> "ane-yome-quartet"
     "some-title"         -> "some-title"
     """
+    if "~" in episode_slug:
+        return episode_slug.rsplit("~", 1)[0]
     parts = episode_slug.rsplit("-", 1)
     if len(parts) == 2 and parts[1].isdigit():
         return parts[0]

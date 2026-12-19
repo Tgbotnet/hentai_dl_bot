@@ -74,7 +74,7 @@ async def infohentai(client: Client, callback_query: CallbackQuery):
     summary = info.get("description") or "No description available."
     tags = info.get("tags", [])
     episodes = info.get("episodes", [])
-    brand = info.get("brand") or "hentaicity.com"
+    brand = info.get("brand") or "hentai.tv"
 
     tags_str = ", ".join(tags[:8]) if tags else "N/A"
     if len(tags) > 8:
@@ -173,7 +173,7 @@ async def episode_info(client: Client, callback_query: CallbackQuery):
 
     name = info.get("title") or info.get("name") or slug
     poster = info.get("poster_url") or info.get("cover_url") or ""
-    brand = info.get("brand") or "hentaicity.com"
+    brand = info.get("brand") or "hentai.tv"
 
     text = (
         f"📺 **{name}**\n"

@@ -21,6 +21,7 @@ from utils.keyboard import (
     set_user_search_source,
     BUTTON_HENTAICITY,
     BUTTON_HENTAI_TV,
+    BUTTON_HENTAI_DB,
     BUTTON_OPPAI_STREAM,
     BUTTON_BOTH_SOURCES,
     BUTTON_SERIES_ARCHIVE,
@@ -71,12 +72,43 @@ async def hentaisearch(client: Client, message: Message):
         reply_kb = get_main_reply_keyboard()
 
         # ── Handle Custom Reply Keyboard Selection Buttons ──────────────────────
-        if BUTTON_HENTAICITY in query or BUTTON_HENTAI_TV in query or "hentaicity" in query.lower() or "hentai.tv" in query.lower():
+        lower_query = query.lower()
+        if BUTTON_HENTAI_TV in query or "hentai.tv" in lower_query:
+            await set_user_search_source(user_id, "htv")
+            msg = await client.send_message(
+                chat_id=chat_id,
+                text=(
+                    "🌐 **Search Mode Selected: Hentai.tv (Default)**\n"
+                    "━━━━━━━━━━━━━━━━━━━━━━\n"
+                    "✅ Your searches will now query **Hentai.tv** in Full HD (1080p).\n\n"
+                    "💬 **Type any hentai or anime name to search!**"
+                ),
+                reply_markup=reply_kb,
+            )
+            await track_message(chat_id, msg.id)
+            return
+
+        if BUTTON_HENTAI_DB in query or "hentaidb" in lower_query:
+            await set_user_search_source(user_id, "hdb")
+            msg = await client.send_message(
+                chat_id=chat_id,
+                text=(
+                    "🗄️ **Search Mode Selected: HentaiDB**\n"
+                    "━━━━━━━━━━━━━━━━━━━━━━\n"
+                    "✅ Your searches will now query **hentaidb.xyz** in Full HD (1080p).\n\n"
+                    "💬 **Type any hentai or anime name to search!**"
+                ),
+                reply_markup=reply_kb,
+            )
+            await track_message(chat_id, msg.id)
+            return
+
+        if BUTTON_HENTAICITY in query or "hentaicity" in lower_query:
             await set_user_search_source(user_id, "hcity")
             msg = await client.send_message(
                 chat_id=chat_id,
                 text=(
-                    "🏙️ **Search Mode Selected: HentaiCity (Default)**\n"
+                    "🏙️ **Search Mode Selected: HentaiCity**\n"
                     "━━━━━━━━━━━━━━━━━━━━━━\n"
                     "✅ Your searches will now query **HentaiCity** in Full HD (1080p).\n\n"
                     "💬 **Type any hentai or anime name to search!**"
@@ -86,7 +118,7 @@ async def hentaisearch(client: Client, message: Message):
             await track_message(chat_id, msg.id)
             return
 
-        if BUTTON_OPPAI_STREAM in query or "oppai.stream" in query.lower():
+        if BUTTON_OPPAI_STREAM in query or "oppai.stream" in lower_query:
             await set_user_search_source(user_id, "oppai")
             msg = await client.send_message(
                 chat_id=chat_id,
@@ -101,14 +133,19 @@ async def hentaisearch(client: Client, message: Message):
             await track_message(chat_id, msg.id)
             return
 
-        if BUTTON_BOTH_SOURCES in query or "both sources" in query.lower() or "search both" in query.lower():
+        if (
+            BUTTON_BOTH_SOURCES in query
+            or "both sources" in lower_query
+            or "search both" in lower_query
+            or "all sources" in lower_query
+        ):
             await set_user_search_source(user_id, "both")
             msg = await client.send_message(
                 chat_id=chat_id,
                 text=(
-                    "🔍 **Search Mode Selected: Both Sources**\n"
+                    "🔍 **Search Mode Selected: All Sources**\n"
                     "━━━━━━━━━━━━━━━━━━━━━━\n"
-                    "✅ Your searches will now query both **HentaiCity (1080p)** and **Oppai.stream (4K)**.\n\n"
+                    "✅ Your searches will now query **Hentai.tv**, **HentaiDB**, **HentaiCity** and **Oppai.stream**.\n\n"
                     "💬 **Type any hentai or anime name to search!**"
                 ),
                 reply_markup=reply_kb,
@@ -127,15 +164,21 @@ async def hentaisearch(client: Client, message: Message):
 
         # Determine user's selected search source
         source_pref = await get_user_search_source(user_id)
-        if source_pref in ("hcity", "htv"):
-            source_label = "🏙️ HentaiCity (Default)"
+        if source_pref == "htv":
+            source_label = "🌐 Hentai.tv (Default)"
+            status_text = f"🔎 **Searching Hentai.tv for:** `{query}`...\n⏳ *Fetching catalog...*"
+        elif source_pref == "hdb":
+            source_label = "🗄️ HentaiDB"
+            status_text = f"🔎 **Searching HentaiDB for:** `{query}`...\n⏳ *Fetching catalog...*"
+        elif source_pref == "hcity":
+            source_label = "🏙️ HentaiCity"
             status_text = f"🔎 **Searching HentaiCity for:** `{query}`...\n⏳ *Fetching 1080p catalog...*"
         elif source_pref == "oppai":
             source_label = "✨ Oppai.stream (4K)"
             status_text = f"🔎 **Searching Oppai.stream for:** `{query}`...\n⏳ *Fetching 4K catalog...*"
         else:
-            source_label = "🔍 Both Sources (HentaiCity + Oppai 4K)"
-            status_text = f"🔎 **Searching for:** `{query}`...\n⏳ *Searching HentaiCity and Oppai.stream...*"
+            source_label = "🔍 All Sources (Hentai.tv · HentaiDB · HentaiCity · Oppai 4K)"
+            status_text = f"🔎 **Searching for:** `{query}`...\n⏳ *Searching all sources...*"
 
         # 1. Send instant UI progress indicator directly to chat
         status_msg = None
